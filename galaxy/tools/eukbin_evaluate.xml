@@ -7,7 +7,7 @@
 
     <expand macro="requirements" />
 
-    <version_command>@EUKBIN_PYTHON@ --version</version_command>
+    <version_command>python -c "import eukbin; print(eukbin.__version__)"</version_command>
 
     <command detect_errors="exit_code"><![CDATA[
         ## Determine bin file format and prepare input
