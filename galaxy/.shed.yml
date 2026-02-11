@@ -1,5 +1,5 @@
 name: eukbin
-owner: iuc
+owner: weiwei12456
 description: BUSCO-guided binning for eukaryotic metagenomes
 long_description: |
   EukBin is a specialized binning tool for eukaryotic metagenomes that combines:
@@ -18,8 +18,8 @@ long_description: |
   communities (protists, fungi, algae, etc.) and handles diploid/polyploid genomes
   through haplotig detection.
 
-homepage_url: https://github.com/yourusername/eukbin
-remote_repository_url: https://github.com/yourusername/eukbin/tree/main/galaxy
+homepage_url: https://github.com/weiwei12456/eukbin
+remote_repository_url: https://github.com/weiwei12456/eukbin/tree/main/galaxy
 type: unrestricted
 
 categories:

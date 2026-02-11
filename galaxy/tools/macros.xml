@@ -12,10 +12,10 @@
         <citations>
             <citation type="bibtex">
 @software{eukbin2024,
-  author = {EukBin Contributors},
+  author = {Wei Wei (weiwei12456)},
   title = {EukBin: A BUSCO-guided binning tool for eukaryotic metagenomes},
   year = {2024},
-  url = {https://github.com/yourusername/eukbin}
+  url = {https://github.com/weiwei12456/eukbin}
 }
             </citation>
         </citations>
