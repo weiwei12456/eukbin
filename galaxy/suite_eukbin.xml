@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<suite id="suite_eukbin" name="EukBin" version="0.1.0">
+    <description>BUSCO-guided binning for eukaryotic metagenomes</description>
+
+    <repositories>
+        <!-- Main binning tool -->
+        <repository name="eukbin_run" owner="iuc" />
+
+        <!-- Evaluation and comparison tools -->
+        <repository name="eukbin_evaluate" owner="iuc" />
+        <repository name="eukbin_report" owner="iuc" />
+
+        <!-- Suggested workflow companion tools (optional) -->
+        <repository name="busco" owner="iuc" />
+        <repository name="tiara" owner="iuc" />
+    </repositories>
+</suite>

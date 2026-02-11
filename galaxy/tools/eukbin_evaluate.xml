@@ -1,0 +1,183 @@
+<tool id="eukbin_evaluate" name="EukBin: Evaluate bins" version="@TOOL_VERSION@+galaxy@VERSION_SUFFIX@" profile="21.05">
+    <description>Assess quality of existing binning results</description>
+
+    <macros>
+        <import>macros.xml</import>
+    </macros>
+
+    <expand macro="requirements" />
+
+    <version_command>@EUKBIN_PYTHON@ --version</version_command>
+
+    <command detect_errors="exit_code"><![CDATA[
+        ## Determine bin file format and prepare input
+        #if $bins.bin_format == "tsv":
+            ln -s '$bins.bin_file' bins_input.tsv
+        #elif $bins.bin_format == "csv":
+            ln -s '$bins.bin_file' bins_input.csv
+        #else:
+            ## FASTA bins directory - create temp directory
+            mkdir -p bins_dir &&
+            #for $bin_fasta in $bins.bin_fastas:
+                ln -s '$bin_fasta' bins_dir/\$(basename '$bin_fasta.element_identifier').fa &&
+            #end for
+        #end if
+
+        ## Run evaluation
+        @EUKBIN_PYTHON@ evaluate
+            #if $bins.bin_format == "tsv":
+                --bins bins_input.tsv
+            #elif $bins.bin_format == "csv":
+                --bins bins_input.csv
+            #else:
+                --bins bins_dir
+            #end if
+
+            #if $busco_file:
+                --busco '$busco_file'
+            #end if
+
+            #if $assembly:
+                --fasta '$assembly'
+            #end if
+
+            --tool-name '$tool_name'
+
+        > '$output_report'
+    ]]></command>
+
+    <inputs>
+        <!-- Bin input (multiple formats) -->
+        <conditional name="bins">
+            <param name="bin_format" type="select" label="Bin file format">
+                <option value="tsv" selected="true">TSV (EukBin/VAMB format)</option>
+                <option value="csv">CSV (CONCOCT format)</option>
+                <option value="fasta">FASTA bins (MetaBAT2/MaxBin2)</option>
+            </param>
+
+            <when value="tsv">
+                <param name="bin_file" type="data" format="tabular"
+                       label="Bin assignments TSV"
+                       help="Format: contig_id\tbin_id" />
+            </when>
+
+            <when value="csv">
+                <param name="bin_file" type="data" format="csv"
+                       label="Bin assignments CSV"
+                       help="CONCOCT format" />
+            </when>
+
+            <when value="fasta">
+                <param name="bin_fastas" type="data" format="fasta" multiple="true"
+                       label="FASTA bin files"
+                       help="Select all bin FASTA files from MetaBAT2/MaxBin2" />
+            </when>
+        </conditional>
+
+        <!-- BUSCO and assembly (optional but recommended) -->
+        <expand macro="busco_input" />
+
+        <param name="assembly" type="data" format="fasta" optional="true"
+               label="Assembly FASTA (optional)"
+               help="For contig length calculation" />
+
+        <param name="tool_name" type="text" value="Unknown"
+               label="Tool name"
+               help="Name of the binning tool being evaluated (for reporting)" />
+    </inputs>
+
+    <outputs>
+        <data name="output_report" format="txt"
+              label="${tool.name} on ${on_string}: Evaluation report" />
+    </outputs>
+
+    <tests>
+        <test expect_num_outputs="1">
+            <conditional name="bins">
+                <param name="bin_format" value="tsv" />
+                <param name="bin_file" value="test_depth.tsv" />
+            </conditional>
+            <param name="busco_file" value="test_busco.tsv" />
+            <param name="assembly" value="test_assembly.fa" />
+            <param name="tool_name" value="TestTool" />
+            <output name="output_report" ftype="txt">
+                <assert_contents>
+                    <has_text text="TestTool" />
+                    <has_line_matching expression=".*Bins.*" />
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+
+    <help><![CDATA[
+@HELP_HEADER@
+
+**This tool: Evaluate existing binning results**
+
+Assesses the quality of bins produced by any binning tool (MetaBAT2, MaxBin2, CONCOCT, VAMB, EukBin, etc.)
+using BUSCO marker genes.
+
+-----
+
+**Inputs**
+
+1. **Bin assignments**: Three format options
+
+   - **TSV** (EukBin/VAMB): ``contig_id\tbin_id``
+   - **CSV** (CONCOCT): CONCOCT output format
+   - **FASTA bins** (MetaBAT2/MaxBin2): Multiple FASTA files, one per bin
+
+2. **BUSCO results** (optional): For completeness/contamination calculation
+3. **Assembly FASTA** (optional): For contig length statistics
+4. **Tool name**: Name for reporting (e.g., "MetaBAT2", "EukBin")
+
+-----
+
+**Output**
+
+Text report with:
+
+- Total number of bins
+- Quality tiers (HQ/MQ/LQ/NoBUSCO)
+- Average completeness and contamination
+- Total binned base pairs
+
+**Quality tiers (MIMAG standard)**
+
+- **HQ** (High-Quality): ≥90% completeness, ≤5% contamination
+- **MQ** (Medium-Quality): ≥50% completeness, ≤10% contamination
+- **LQ** (Low-Quality): Below MQ thresholds
+
+-----
+
+**Example output**::
+
+    ────────────────────────────────────────────────────────────
+    工具：MetaBAT2
+    Bins 总数：12
+      HQ (≥90% comp, ≤5% cont):  5
+      MQ (≥50% comp, ≤10% cont): 4
+      LQ:                         3
+      NoBUSCO:                    0
+    平均完整度：78.3%
+    平均污染度：8.2%
+    总分箱量：  145.6 Mb
+    ────────────────────────────────────────────────────────────
+
+-----
+
+**Use cases**
+
+1. **Compare different binning tools**: Run this on MetaBAT2, MaxBin2, VAMB, etc.
+2. **Validate EukBin results**: Check quality before downstream analysis
+3. **Track improvement**: Evaluate before/after refinement
+
+-----
+
+**More information**
+
+- Documentation: https://github.com/yourusername/eukbin
+    ]]></help>
+
+    <expand macro="citations" />
+</tool>

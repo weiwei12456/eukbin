@@ -1,0 +1,215 @@
+<tool id="eukbin_run" name="EukBin: Complete binning" version="@TOOL_VERSION@+galaxy@VERSION_SUFFIX@" profile="21.05">
+    <description>BUSCO-guided binning for eukaryotic metagenomes (M1-M6)</description>
+
+    <macros>
+        <import>macros.xml</import>
+    </macros>
+
+    <expand macro="requirements" />
+
+    <version_command>@EUKBIN_PYTHON@ --version</version_command>
+
+    <command detect_errors="exit_code"><![CDATA[
+        ## Create output directory
+        mkdir -p output_dir &&
+
+        ## Run EukBin
+        @EUKBIN_PYTHON@ run
+            --fasta '$assembly'
+            --depth '$depth'
+            --output output_dir
+
+            ## BUSCO input
+            #if $busco_file:
+                --busco '$busco_file'
+            #end if
+
+            ## Optional inputs
+            #if $tiara_file:
+                --tiara '$tiara_file'
+            #end if
+            #if $gff_file:
+                --gff '$gff_file'
+            #end if
+
+            ## Feature extraction parameters
+            --min-contig-len $features.min_contig_len
+            --depth-format $features.depth_format
+
+            ## VAE parameters
+            #if $vae.n_bins:
+                --n-bins $vae.n_bins
+            #end if
+            --latent-dim $vae.latent_dim
+            --epochs $vae.n_epochs
+            --batch-size $vae.batch_size
+            --lr $vae.learning_rate
+            --beta $vae.beta
+            --lambda-cl $vae.lambda_cl
+
+            ## Refinement options
+            #if not $refinement.do_merge:
+                --no-merge
+            #end if
+            #if not $refinement.do_split:
+                --no-split
+            #end if
+            #if not $refinement.do_haplotig:
+                --no-haplotig
+            #end if
+
+            ## Output options
+            #if not $outputs.save_fasta_bins:
+                --no-fasta-bins
+            #end if
+            #if $outputs.save_embeddings:
+                --save-embeddings
+            #end if
+
+            ## System parameters
+            --threads \${GALAXY_SLOTS:-4}
+            --seed $system.seed
+            --device $system.device
+
+        ## Copy outputs
+        && cp output_dir/bin_assignments.tsv '$assignments'
+        && cp output_dir/pipeline_stats.json '$stats'
+
+        #if $outputs.save_fasta_bins:
+            && mkdir -p bins
+            && cp output_dir/bins/*.fa bins/ 2>/dev/null || true
+        #end if
+
+        #if $outputs.save_embeddings:
+            && cp output_dir/embeddings.npz '$embeddings'
+        #end if
+    ]]></command>
+
+    <inputs>
+        <!-- Required inputs -->
+        <param name="assembly" type="data" format="fasta"
+               label="Assembly FASTA"
+               help="Metagenomic assembly contigs" />
+
+        <param name="depth" type="data" format="tabular"
+               label="Depth file (JGI format)"
+               help="Output from jgi_summarize_bam_contig_depths" />
+
+        <!-- BUSCO input -->
+        <expand macro="busco_input" />
+
+        <!-- Optional inputs -->
+        <expand macro="optional_inputs" />
+
+        <!-- Parameters -->
+        <expand macro="feature_params" />
+        <expand macro="vae_params" />
+        <expand macro="refinement_params" />
+        <expand macro="output_params" />
+        <expand macro="system_params" />
+    </inputs>
+
+    <outputs>
+        <!-- Main outputs -->
+        <data name="assignments" format="tabular"
+              label="${tool.name} on ${on_string}: Bin assignments" />
+
+        <data name="stats" format="json"
+              label="${tool.name} on ${on_string}: Statistics" />
+
+        <!-- Optional: FASTA bins collection -->
+        <collection name="bins" type="list" label="${tool.name} on ${on_string}: FASTA bins">
+            <filter>outputs['save_fasta_bins']</filter>
+            <discover_datasets pattern="__name_and_ext__" directory="bins" format="fasta" />
+        </collection>
+
+        <!-- Optional: embeddings -->
+        <data name="embeddings" format="h5"
+              label="${tool.name} on ${on_string}: VAE embeddings">
+            <filter>outputs['save_embeddings']</filter>
+        </data>
+    </outputs>
+
+    <tests>
+        <test expect_num_outputs="2">
+            <param name="assembly" value="test_assembly.fa" />
+            <param name="depth" value="test_depth.tsv" />
+            <param name="busco_file" value="test_busco.tsv" />
+            <section name="vae">
+                <param name="n_epochs" value="10" />
+            </section>
+            <output name="assignments" ftype="tabular">
+                <assert_contents>
+                    <has_text text="contig" />
+                    <has_n_columns n="4" />
+                </assert_contents>
+            </output>
+            <output name="stats" ftype="json">
+                <assert_contents>
+                    <has_text text="n_bins" />
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+
+    <help><![CDATA[
+@HELP_HEADER@
+
+**This tool: Complete binning pipeline (M1-M6)**
+
+Runs the full EukBin workflow:
+
+1. **M1**: Feature extraction (TNF, coverage, GC)
+2. **M2**: BUSCO seed generation (constraints, anchor contigs)
+3. **M3**: VAE training and initial clustering
+4. **M4**: Ploidy-aware refinement (merge/split/haplotig)
+5. **M5**: Quality assessment (BUSCO metrics)
+6. **M6**: Export results
+
+-----
+
+@HELP_INPUTS@
+
+**Parameters**
+
+- **Feature extraction**: Minimum contig length, depth format
+- **VAE training**: Epochs, batch size, learning rate, constraint weights
+- **Refinement**: Enable/disable merge, split, haplotig detection
+- **System**: Threads, random seed, computing device
+
+-----
+
+@HELP_OUTPUTS@
+
+**Example workflow**
+
+1. Assemble metagenome (metaSPAdes/MEGAHIT)
+2. Map reads and calculate depth (BWA + jgi_summarize_bam_contig_depths)
+3. Run BUSCO (busco -l eukaryota_odb10)
+4. Run this tool (EukBin)
+5. Check quality (CheckM2/GUNC)
+
+-----
+
+**Performance tips**
+
+- **Quick test**: epochs=50, batch_size=512
+- **Standard**: epochs=300, batch_size=256 (recommended)
+- **High-quality**: epochs=1000, batch_size=128
+
+**Hardware recommendations**
+
+- Small (<500 MB): 4 threads, 16 GB RAM, 10-30 min
+- Medium (0.5-2 GB): 8 threads, 32 GB RAM, GPU recommended, 30-90 min
+- Large (>2 GB): 16+ threads, 64 GB RAM, GPU required, 2-6 hours
+
+-----
+
+**More information**
+
+- Documentation: https://github.com/yourusername/eukbin
+- Citation: EukBin Contributors (2024)
+    ]]></help>
+
+    <expand macro="citations" />
+</tool>

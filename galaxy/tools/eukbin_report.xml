@@ -1,0 +1,242 @@
+<tool id="eukbin_report" name="EukBin: Compare tools" version="@TOOL_VERSION@+galaxy@VERSION_SUFFIX@" profile="21.05">
+    <description>Generate comparison report for multiple binning tools</description>
+
+    <macros>
+        <import>macros.xml</import>
+    </macros>
+
+    <expand macro="requirements" />
+
+    <version_command>@EUKBIN_PYTHON@ --version</version_command>
+
+    <command detect_errors="exit_code"><![CDATA[
+        ## Create temporary directory for tool inputs
+        mkdir -p tool_inputs &&
+
+        ## Process each tool's input
+        #for $i, $tool_input in enumerate($tools):
+            #set $tool_name = str($tool_input.tool_name)
+            #if $tool_input.bin_format == "tsv":
+                ln -s '$tool_input.bin_file' 'tool_inputs/${tool_name}.tsv' &&
+            #elif $tool_input.bin_format == "csv":
+                ln -s '$tool_input.bin_file' 'tool_inputs/${tool_name}.csv' &&
+            #else:
+                ## FASTA bins - create directory
+                mkdir -p 'tool_inputs/${tool_name}_bins' &&
+                #for $bin_fasta in $tool_input.bin_fastas:
+                    ln -s '$bin_fasta' 'tool_inputs/${tool_name}_bins/'\$(basename '$bin_fasta.element_identifier').fa &&
+                #end for
+            #end if
+        #end for
+
+        ## Build --tools argument
+        #set $tools_arg = []
+        #for $i, $tool_input in enumerate($tools):
+            #set $tool_name = str($tool_input.tool_name)
+            #if $tool_input.bin_format == "tsv":
+                #set $path = "tool_inputs/" + $tool_name + ".tsv"
+            #elif $tool_input.bin_format == "csv":
+                #set $path = "tool_inputs/" + $tool_name + ".csv"
+            #else:
+                #set $path = "tool_inputs/" + $tool_name + "_bins"
+            #end if
+            #silent $tools_arg.append($tool_name + ":" + $path)
+        #end for
+
+        ## Run comparison report
+        @EUKBIN_PYTHON@ report
+            --tools #echo ' '.join($tools_arg)
+
+            #if $busco_file:
+                --busco '$busco_file'
+            #end if
+
+            #if $assembly:
+                --fasta '$assembly'
+            #end if
+
+            --sample-name '$sample_name'
+            --output report_output
+
+        ## Copy outputs
+        && cp report_output/report.txt '$text_report'
+        && cp report_output/summary.tsv '$summary_tsv'
+    ]]></command>
+
+    <inputs>
+        <!-- Multiple tool inputs -->
+        <repeat name="tools" title="Binning tool result" min="2">
+            <param name="tool_name" type="text" value=""
+                   label="Tool name"
+                   help="e.g., EukBin, MetaBAT2, MaxBin2, VAMB" />
+
+            <conditional name="bin_format_cond">
+                <param name="bin_format" type="select" label="Result format">
+                    <option value="tsv" selected="true">TSV (EukBin/VAMB)</option>
+                    <option value="csv">CSV (CONCOCT)</option>
+                    <option value="fasta">FASTA bins (MetaBAT2/MaxBin2)</option>
+                </param>
+
+                <when value="tsv">
+                    <param name="bin_file" type="data" format="tabular"
+                           label="Bin assignments TSV" />
+                </when>
+
+                <when value="csv">
+                    <param name="bin_file" type="data" format="csv"
+                           label="Bin assignments CSV" />
+                </when>
+
+                <when value="fasta">
+                    <param name="bin_fastas" type="data" format="fasta" multiple="true"
+                           label="FASTA bin files" />
+                </when>
+            </conditional>
+        </repeat>
+
+        <!-- BUSCO and assembly -->
+        <expand macro="busco_input" />
+
+        <param name="assembly" type="data" format="fasta" optional="true"
+               label="Assembly FASTA (optional)" />
+
+        <param name="sample_name" type="text" value="Sample"
+               label="Sample name"
+               help="Used in report title" />
+    </inputs>
+
+    <outputs>
+        <data name="text_report" format="txt"
+              label="${tool.name} on ${on_string}: Text report" />
+
+        <data name="summary_tsv" format="tabular"
+              label="${tool.name} on ${on_string}: Summary table" />
+
+        <collection name="per_bin_reports" type="list" label="${tool.name} on ${on_string}: Per-bin details">
+            <discover_datasets pattern="__name_and_ext__" directory="report_output/per_bin" format="tabular" />
+        </collection>
+    </outputs>
+
+    <tests>
+        <test expect_num_outputs="3">
+            <repeat name="tools">
+                <param name="tool_name" value="Tool1" />
+                <conditional name="bin_format_cond">
+                    <param name="bin_format" value="tsv" />
+                    <param name="bin_file" value="test_depth.tsv" />
+                </conditional>
+            </repeat>
+            <repeat name="tools">
+                <param name="tool_name" value="Tool2" />
+                <conditional name="bin_format_cond">
+                    <param name="bin_format" value="tsv" />
+                    <param name="bin_file" value="test_depth.tsv" />
+                </conditional>
+            </repeat>
+            <param name="busco_file" value="test_busco.tsv" />
+            <param name="assembly" value="test_assembly.fa" />
+            <param name="sample_name" value="TestSample" />
+            <output name="text_report" ftype="txt">
+                <assert_contents>
+                    <has_text text="TestSample" />
+                    <has_line_matching expression=".*Tool.*" />
+                </assert_contents>
+            </output>
+            <output name="summary_tsv" ftype="tabular">
+                <assert_contents>
+                    <has_n_columns n="7" min="5" />
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+
+    <help><![CDATA[
+@HELP_HEADER@
+
+**This tool: Multi-tool comparison report**
+
+Compares binning results from multiple tools (EukBin, MetaBAT2, MaxBin2, CONCOCT, VAMB, etc.)
+and generates comprehensive comparison reports.
+
+-----
+
+**Inputs**
+
+1. **Tool results** (≥2 tools required): For each tool, provide:
+
+   - Tool name (e.g., "EukBin", "MetaBAT2")
+   - Binning results in one of three formats:
+
+     - TSV (EukBin/VAMB format)
+     - CSV (CONCOCT format)
+     - FASTA bins directory (MetaBAT2/MaxBin2)
+
+2. **BUSCO results** (optional): For quality metrics
+3. **Assembly FASTA** (optional): For contig length statistics
+4. **Sample name**: Descriptive name for the report
+
+-----
+
+**Outputs**
+
+1. **Text report**: Human-readable ASCII table with:
+
+   - Overall comparison table (ranked by HQ bins)
+   - Per-tool detailed bin information
+   - Summary statistics
+
+2. **Summary TSV**: Machine-readable table for further analysis
+
+3. **Per-bin reports**: Detailed TSV files for each tool
+
+-----
+
+**Example output**::
+
+    ══════════════════════════════════════════════════════════════
+    EukBin 基准对比报告  样本：Marine_Sample_A
+    ══════════════════════════════════════════════════════════════
+
+    ── 总览（按 HQ bin 数量排序）
+    ┌──────────┬────────┬─────┬─────┬─────┬──────────┬─────────┐
+    │ Tool     │ N_bins │ HQ  │ MQ  │ LQ  │ Mean_com │ Mean_co │
+    ├──────────┼────────┼─────┼─────┼─────┼──────────┼─────────┤
+    │ EukBin   │ 12     │ 8   │ 3   │ 1   │ 85.3%    │ 3.2%    │
+    │ MetaBAT2 │ 15     │ 6   │ 5   │ 4   │ 72.1%    │ 6.8%    │
+    │ VAMB     │ 18     │ 5   │ 7   │ 6   │ 68.5%    │ 8.1%    │
+    └──────────┴────────┴─────┴─────┴─────┴──────────┴─────────┘
+
+-----
+
+**Use cases**
+
+1. **Method comparison**: Determine which tool works best for your data
+2. **Publication**: Generate figures and tables for papers
+3. **Quality control**: Identify consensus high-quality bins across tools
+4. **Parameter tuning**: Compare different parameter settings for the same tool
+
+-----
+
+**Workflow example**
+
+1. Run multiple binning tools on the same assembly:
+
+   - EukBin (this suite)
+   - MetaBAT2
+   - MaxBin2
+   - VAMB
+
+2. Collect all results (TSV/CSV/FASTA)
+3. Run this comparison tool
+4. Analyze which tool produces the most HQ bins
+5. Optionally: Use consensus bins or merge results
+
+-----
+
+**More information**
+
+- Documentation: https://github.com/yourusername/eukbin
+    ]]></help>
+
+    <expand macro="citations" />
+</tool>

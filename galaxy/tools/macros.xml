@@ -1,0 +1,183 @@
+<!-- macros.xml - EukBin Galaxy Tools 共享宏定义 -->
+<macros>
+    <!-- 版本号 -->
+    <token name="@TOOL_VERSION@">0.1.0</token>
+    <token name="@VERSION_SUFFIX@">0</token>
+
+    <!-- Python 命令前缀 -->
+    <token name="@EUKBIN_PYTHON@">python -m eukbin</token>
+
+    <!-- 通用引用信息 -->
+    <xml name="citations">
+        <citations>
+            <citation type="bibtex">
+@software{eukbin2024,
+  author = {EukBin Contributors},
+  title = {EukBin: A BUSCO-guided binning tool for eukaryotic metagenomes},
+  year = {2024},
+  url = {https://github.com/yourusername/eukbin}
+}
+            </citation>
+        </citations>
+    </xml>
+
+    <!-- 通用需求 -->
+    <xml name="requirements">
+        <requirements>
+            <requirement type="package" version="@TOOL_VERSION@">eukbin</requirement>
+            <requirement type="package" version="3.10">python</requirement>
+            <requirement type="package" version="1.24.0">numpy</requirement>
+            <requirement type="package" version="1.5.0">pandas</requirement>
+            <requirement type="package" version="1.10.0">scipy</requirement>
+            <requirement type="package" version="1.3.0">scikit-learn</requirement>
+            <requirement type="package" version="2.0.0">pytorch</requirement>
+        </requirements>
+    </xml>
+
+    <!-- BUSCO 输入参数 -->
+    <xml name="busco_input">
+        <param name="busco_file" type="data" format="tabular" optional="true"
+               label="BUSCO full_table.tsv"
+               help="BUSCO v5 output file (highly recommended for constraint-based binning)" />
+    </xml>
+
+    <!-- 可选输入参数 -->
+    <xml name="optional_inputs">
+        <param name="tiara_file" type="data" format="tabular" optional="true"
+               label="Tiara classification output"
+               help="Used to filter organellar contigs (mitochondria/chloroplast)" />
+        <param name="gff_file" type="data" format="gff3" optional="true"
+               label="Gene prediction GFF3"
+               help="Provides gene density features" />
+    </xml>
+
+    <!-- 特征提取参数 -->
+    <xml name="feature_params">
+        <section name="features" title="Feature Extraction Parameters" expanded="false">
+            <param name="min_contig_len" type="integer" value="1000" min="500"
+                   label="Minimum contig length (bp)"
+                   help="Contigs shorter than this will be filtered out" />
+            <param name="depth_format" type="select" label="Depth file format">
+                <option value="jgi" selected="true">JGI (MetaBAT2 format)</option>
+                <option value="simple">Simple (contig\tdepth)</option>
+            </param>
+        </section>
+    </xml>
+
+    <!-- VAE 训练参数 -->
+    <xml name="vae_params">
+        <section name="vae" title="VAE Training Parameters" expanded="false">
+            <param name="n_bins" type="integer" optional="true"
+                   label="Number of bins"
+                   help="Leave empty to auto-infer from BUSCO" />
+            <param name="latent_dim" type="integer" value="32" min="8" max="256"
+                   label="Latent dimension"
+                   help="Dimensionality of VAE latent space" />
+            <param name="n_epochs" type="integer" value="300" min="10" max="2000"
+                   label="Training epochs"
+                   help="Number of training iterations. Use 100 for quick test, 300 for standard, 1000 for high-quality" />
+            <param name="batch_size" type="integer" value="256" min="32" max="1024"
+                   label="Batch size"
+                   help="Larger batch size = faster but more memory" />
+            <param name="learning_rate" type="float" value="0.001" min="0.0001" max="0.01"
+                   label="Learning rate" />
+            <param name="beta" type="float" value="1.0" min="0.1" max="5.0"
+                   label="Beta (KL loss weight)"
+                   help="Controls the balance between reconstruction and regularization" />
+            <param name="lambda_cl" type="float" value="2.0" min="0.0" max="10.0"
+                   label="Cannot-link loss weight"
+                   help="Higher values enforce stronger BUSCO constraints" />
+        </section>
+    </xml>
+
+    <!-- 精修参数 -->
+    <xml name="refinement_params">
+        <section name="refinement" title="Refinement Parameters" expanded="false">
+            <param name="do_merge" type="boolean" checked="true"
+                   label="Enable bin merging"
+                   help="Merge over-split bins with similar coverage and TNF" />
+            <param name="do_split" type="boolean" checked="true"
+                   label="Enable bin splitting"
+                   help="Split contaminated bins" />
+            <param name="do_haplotig" type="boolean" checked="true"
+                   label="Enable haplotig detection"
+                   help="Detect haplotype contigs (diploid/polyploid genomes)" />
+        </section>
+    </xml>
+
+    <!-- 系统参数 -->
+    <xml name="system_params">
+        <section name="system" title="System Parameters" expanded="false">
+            <param name="threads" type="integer" value="4" min="1" max="64"
+                   label="Number of threads" />
+            <param name="seed" type="integer" value="42" min="1"
+                   label="Random seed"
+                   help="For reproducibility" />
+            <param name="device" type="select" label="Computing device">
+                <option value="auto" selected="true">Auto (prefer GPU)</option>
+                <option value="cpu">CPU only</option>
+                <option value="cuda">CUDA GPU</option>
+            </param>
+        </section>
+    </xml>
+
+    <!-- 输出控制 -->
+    <xml name="output_params">
+        <section name="outputs" title="Output Options" expanded="false">
+            <param name="save_fasta_bins" type="boolean" checked="true"
+                   label="Save FASTA bin files"
+                   help="Generate individual FASTA files for each bin" />
+            <param name="save_embeddings" type="boolean" checked="false"
+                   label="Save VAE embeddings"
+                   help="Save latent space representations (for advanced users)" />
+        </section>
+    </xml>
+
+    <!-- 通用输出 -->
+    <xml name="common_outputs">
+        <data name="assignments" format="tabular"
+              label="${tool.name} on ${on_string}: Bin assignments" />
+        <data name="stats" format="json"
+              label="${tool.name} on ${on_string}: Statistics" />
+    </xml>
+
+    <!-- Help 帮助文本 -->
+    <token name="@HELP_HEADER@">
+**What it does**
+
+EukBin is a BUSCO-guided binning tool specifically designed for eukaryotic metagenomes
+(protists, fungi, algae, etc.). It combines:
+
+- Repeat-masked tetranucleotide frequency (TNF)
+- Multi-sample coverage information
+- BUSCO marker gene constraints
+- Deep learning (β-VAE with contrastive loss)
+- Ploidy-aware refinement
+
+**Key Features**
+
+1. **BUSCO-guided constraints**: Uses BUSCO marker genes to guide binning
+2. **Automatic genome count estimation**: Graph coloring algorithm
+3. **Haplotig detection**: Identifies haplotype contigs in diploid/polyploid genomes
+4. **High-quality bins**: Optimized for MIMAG HQ/MQ genome reconstruction
+    </token>
+
+    <token name="@HELP_INPUTS@">
+**Inputs**
+
+1. **Assembly FASTA** (required): Metagenomic assembly contigs
+2. **Depth file** (required): Coverage across samples (JGI format from jgi_summarize_bam_contig_depths)
+3. **BUSCO results** (highly recommended): full_table.tsv from BUSCO v5
+4. **Tiara classification** (optional): For filtering organellar contigs
+5. **Gene prediction GFF** (optional): Provides gene density features
+    </token>
+
+    <token name="@HELP_OUTPUTS@">
+**Outputs**
+
+1. **Bin assignments TSV**: Contig-to-bin mapping table
+2. **Statistics JSON**: Quality metrics, runtime, BUSCO completeness
+3. **FASTA bins** (optional): Individual FASTA files for each bin
+4. **Embeddings NPZ** (optional): VAE latent representations
+    </token>
+</macros>

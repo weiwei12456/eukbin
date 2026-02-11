@@ -1,0 +1,23 @@
+# Planemo configuration for EukBin Galaxy tools
+
+# Test configuration
+test_output: test-output
+test_output_json: test-output.json
+
+# Conda configuration
+conda_auto_init: true
+conda_auto_install: true
+conda_ensure_channels: conda-forge,bioconda,defaults
+
+# Docker configuration (optional)
+docker: false
+
+# Linting
+lint_skip:
+  - xml_order  # Allow flexible XML element ordering
+
+# Shed configuration
+shed_target: toolshed
+
+# Galaxy configuration for local testing
+galaxy_branch: release_21.05

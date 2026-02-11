@@ -1,0 +1,39 @@
+name: eukbin
+owner: iuc
+description: BUSCO-guided binning for eukaryotic metagenomes
+long_description: |
+  EukBin is a specialized binning tool for eukaryotic metagenomes that combines:
+  - Repeat-masked tetranucleotide frequency (TNF)
+  - Multi-sample coverage information
+  - BUSCO marker gene constraints
+  - Deep learning (β-VAE with contrastive loss)
+  - Ploidy-aware refinement (merge/split/haplotig detection)
+
+  This suite includes three tools:
+  1. EukBin Run - Complete binning pipeline (M1-M6)
+  2. EukBin Evaluate - Quality assessment for any binning tool
+  3. EukBin Report - Multi-tool comparison report
+
+  EukBin is optimized for recovering high-quality genomes from complex eukaryotic
+  communities (protists, fungi, algae, etc.) and handles diploid/polyploid genomes
+  through haplotig detection.
+
+homepage_url: https://github.com/yourusername/eukbin
+remote_repository_url: https://github.com/yourusername/eukbin/tree/main/galaxy
+type: unrestricted
+
+categories:
+  - Metagenomics
+  - Assembly
+  - Genome annotation
+
+auto_tool_repositories:
+  name_template: "{{ tool_id }}"
+  description_template: "{{ tool_name }} - {{ tool_description }}"
+
+suite:
+  name: suite_eukbin
+  description: Complete EukBin tool suite for eukaryotic metagenomic binning
+  long_description: |
+    This suite contains all EukBin tools for BUSCO-guided eukaryotic metagenome binning.
+    Install this suite to get the complete workflow from assembly to refined bins.

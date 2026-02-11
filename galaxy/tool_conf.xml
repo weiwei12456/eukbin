@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<toolbox tool_path="/export/galaxy/tools">
+    <section id="eukbin" name="EukBin - Eukaryotic Metagenome Binning">
+        <tool file="eukbin/eukbin_run.xml" />
+        <tool file="eukbin/eukbin_evaluate.xml" />
+        <tool file="eukbin/eukbin_report.xml" />
+    </section>
+</toolbox>
